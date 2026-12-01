@@ -1,4 +1,6 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Reflection;
+using System.Text.RegularExpressions;
+using iText.IO.Util;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
 using TreasuryToolkit.Core.Contracts;
@@ -9,6 +11,22 @@ namespace TreasuryToolkit.Infra.Services
 {
     public class LocalFileScanner : IFileScanner
     {
+        static LocalFileScanner()
+        {
+            // Some receipts use CJK CID fonts (e.g. STSong-Light / UniGB-UCS2-H), whose CMaps live in the
+            // itext.font_asian package. iText looks for that assembly by scanning the app folder for DLLs or
+            // through the deps context, and neither works in the single-file release exe, so text extraction
+            // fails with "The CMap ... was not found". Loading it by name and registering it fixes the lookup.
+            try
+            {
+                ResourceUtil.AddToResourceSearch(Assembly.Load("itext.font_asian"));
+            }
+            catch (Exception)
+            {
+                // Package missing: only receipts with those fonts fail, with iText's own error in the grid.
+            }
+        }
+
         public void ScanPdfFiles(string[] files, Action<string> onProgress, Action<ScannedPaymentData> onRowExtracted)
         {
             for (int i = 0; i < files.Length; i++)
