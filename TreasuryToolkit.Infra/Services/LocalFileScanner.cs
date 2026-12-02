@@ -323,8 +323,9 @@ namespace TreasuryToolkit.Infra.Services
                 }
                 else
                 {
-                    // Fallback: Single match structural processing
-                    string fallbackPattern = @"(?:Titular\s+de\s+la\s+cuenta|Nombre\s+del\s+beneficiario):\s*([^\r\n:]+)";
+                    // Fallback: Single match structural processing. "Nombre del tercero:" is the payee in
+                    // frequent-operation transfer receipts printed from the browser.
+                    string fallbackPattern = @"(?:Titular\s+de\s+la\s+cuenta|Nombre\s+del\s+beneficiario|Nombre\s+del\s+tercero):\s*([^\r\n:]+)";
                     Match fallbackMatch = Regex.Match(rawPdfText, fallbackPattern, RegexOptions.IgnoreCase);
 
                     if (fallbackMatch.Success)

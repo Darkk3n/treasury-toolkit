@@ -1,0 +1,23 @@
+15/1/26, 9:00 a.m. Banco Demo
+15/01/2026 9:00:00 AM
+COMPROBANTE
+Mis operaciones frecuentes - Traspasos Banco Demo
+EMPRESA DEMO DE MEXICO SA DE CV
+15/01/2026
+Resultado de transferencia
+Cuenta de retiro: 0000000001
+Cuenta de depósito 0000000002
+Nombre del tercero: JUAN PEREZ LOPEZ
+Fecha de operación: 15/01/2026
+Nombre corto: PEREZ JUAN
+Importe: $ 12,345.67
+Divisa: MXN
+Concepto de pago: 12 PEREZ REEMB W03
+Folio de Internet: 0000000001
+El envío de los fondos en la cuenta del beneficiario quedará efectuado en el transcurso del día. Le recomendamos
+verificar su aplicación en la opción de Saldos y movimientos de su cuenta de retiro.
+La comisión por operación será aplicada el fin de mes y dependerá de la tarifa contratada para su servicio de
+Banca en Línea.
+BANCO DEMO S.A., INSTITUCIÓN DE BANCA MÚLTIPLE.
+Cerrar Imprimir
+https://banca.example.com/operaciones/traspaso_frecuente 1/1
