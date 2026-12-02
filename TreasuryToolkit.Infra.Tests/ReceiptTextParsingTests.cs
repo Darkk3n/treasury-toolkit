@@ -55,6 +55,7 @@ namespace TreasuryToolkit.Infra.Tests
             { "SpidSent_SettlementDateWrapped.txt",         "EMPRESA DEMO MEXICO S DE RL DE" },
             { "ThirdPartyTransfer_Usd.txt",                 "EMPRESA DEMO MEXICO S DE RL DE" },
             { "InterbankTransfer_PrintedFromBrowser.txt",   null },                                       // "Nombre del Cliente" without a colon
+            { "FrequentTransfer_ThirdPartyName.txt",        "EMPRESA DEMO DE MEXICO SA DE CV" },          // unlabeled, above date + "Resultado de transferencia"
         };
 
         [Theory]

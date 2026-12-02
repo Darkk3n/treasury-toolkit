@@ -147,6 +147,9 @@ namespace TreasuryToolkit.Infra.Services
         /// <c>EMPRESA DEMO SA DE CV</c> / <c>Nombre del Ordenante:</c>.</item>
         /// <item>"Contrato:" at the start of a line (top of the page), value on the label's line with the
         /// trailing contract number dropped, e.g. <c>Contrato:  EMPRESA DEMO SA DE CV 000012345678</c>.</item>
+        /// <item>No label (frequent-operation transfers printed from the browser): the line above a date-only
+        /// line that is followed by "Resultado de transferencia", e.g.
+        /// <c>EMPRESA DEMO SA DE CV</c> / <c>15/01/2026</c> / <c>Resultado de transferencia</c>.</item>
         /// </list>
         /// </summary>
         internal static string ExtractClientName(string pageText)
@@ -178,6 +181,16 @@ namespace TreasuryToolkit.Infra.Services
             {
                 // The contract number follows the name
                 return CollapseWhitespace(Regex.Replace(contractMatch.Groups[1].Value, @"(?:^|\s+)\d{4,}\s*$", ""));
+            }
+
+            // Frequent-operation transfers printed from the browser: no label at all, the name is the line right
+            // above the date line that heads "Resultado de transferencia"
+            Match resultHeaderMatch = Regex.Match(pageText,
+                @"^[ \t]*([^\r\n:]+?)[ \t]*\r?\n[ \t]*\d{1,2}/\d{1,2}/\d{4}[ \t]*\r?\n[ \t]*Resultado\s+de\s+transferencia",
+                RegexOptions.IgnoreCase | RegexOptions.Multiline);
+            if (resultHeaderMatch.Success)
+            {
+                return CollapseWhitespace(resultHeaderMatch.Groups[1].Value);
             }
 
             return null;
