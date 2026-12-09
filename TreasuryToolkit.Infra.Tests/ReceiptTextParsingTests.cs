@@ -43,6 +43,8 @@ namespace TreasuryToolkit.Infra.Tests
             { "ThirdPartyTransfer_Usd.txt",                "1,234.56",  "EVENTOS EJEMPLO",          "123456",     "USD",    "20260115" },
             // Frequent-operation transfer printed from the browser: payee from "Nombre del tercero:"
             { "FrequentTransfer_ThirdPartyName.txt",       "12,345.67", "JUAN PEREZ LOPEZ",         "12 PEREZ REEMB W03", "MXN", "20260115" },
+            // SPID tracking detail: payee name wrapped above the "Nombre del beneficiario:" line, "Dato no verificado" below it
+            { "SpidTracking_PayeeNameWrappedAboveLabel.txt", "6,543.21", "PROVEEDOR OFICINAS CENTRO", "FACT000001 FACT000002", "USD", "20260115" },
         };
 
         public static TheoryData<string, string> ClientNames => new()
