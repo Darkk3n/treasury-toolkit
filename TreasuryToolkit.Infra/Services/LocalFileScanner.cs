@@ -353,17 +353,32 @@ namespace TreasuryToolkit.Infra.Services
             // with no name after the label at all — the real payee name instead sits on its own line
             // above the label's line (the label itself is often preceded on that line by other text,
             // e.g. "Asunto beneficiario: 000000000000000000 Nombre del beneficiario: ..."). Only kicks
-            // in when nothing above found a name.
+            // in when nothing above found a name. A long name wraps, and its earlier lines come above that one:
+            //     Descripción del banco: BANCO DEMO Clave banco: 00001
+            //     PROVEEDOR EJEMPLO CENTRO SA DE                   <- name, line 1
+            //     CV                                               <- name, line 2
+            //     Asunto beneficiario: 000000000000000002 Nombre del beneficiario:
+            //     Dato no verificado por esta
+            // so label-free lines are joined upwards until a "Label: value" line or a "Datos ..." section header.
             if (string.IsNullOrWhiteSpace(vendorName))
             {
                 Match precedingLineMatch = Regex.Match(
                     rawPdfText,
-                    @"([^\r\n]+)\r?\n[^\r\n]*(?:Titular\s+de\s+la\s+cuenta|Nombre\s+del\s+beneficiario):\s*Dato\s*no\s*verificado",
-                    RegexOptions.IgnoreCase);
+                    @"((?:^[^\r\n:]+\r?\n)*?)([^\r\n]+)\r?\n[^\r\n]*(?:Titular\s+de\s+la\s+cuenta|Nombre\s+del\s+beneficiario):\s*Dato\s*no\s*verificado",
+                    RegexOptions.IgnoreCase | RegexOptions.Multiline);
 
                 if (precedingLineMatch.Success)
                 {
-                    vendorName = CleanseAndHealText(precedingLineMatch.Groups[1].Value);
+                    string rawVendorName = precedingLineMatch.Groups[2].Value;
+                    if (!rawVendorName.Contains(':'))
+                    {
+                        string[] wrappedLines = precedingLineMatch.Groups[1].Value
+                            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+                        // Keep only the run right above the name's last line, below any section header
+                        int start = Array.FindLastIndex(wrappedLines, l => Regex.IsMatch(l, @"^\s*Datos\b", RegexOptions.IgnoreCase)) + 1;
+                        rawVendorName = string.Join(" ", wrappedLines.Skip(start).Append(rawVendorName));
+                    }
+                    vendorName = CleanseAndHealText(StripCompanySuffix(rawVendorName));
                 }
             }
             #endregion

@@ -1,0 +1,35 @@
+15/1/26, 3:15 p.m. Reporte Consulta Seguimiento de Envíos Interbancarios Detallada Impresion
+Cerrar Guardar Imprimir
+Fecha y hora de consulta 15/1/2026 3:14:58 PM Contrato 00000001
+EMPRESA DEMO MEXICO
+Nombre del Cliente SERVICIOS EJEMPLO S
+DE RL
+Banca Electronica - Seguimiento de envíos interbancarios
+Consulta detallada de la Transferencia Interbancaria
+Datos de la operación
+Canal: 0001 Tipo de servicio: 95
+Descripción del servicio: SPID ENVIADO Folio de la transferencia: 0000000001
+Descripción del estado: LIQUIDADA Estado: 207
+Descripción del motivo: Motivo devolución:
+Fecha de operación: 15/01/2026 Fecha de acuse: 15/01/2026
+Clave de rastreo: 000000000000000000000001
+Datos del retiro
+EMPRESA DEMO MEXICO
+Asunto ordenante: 000000000000000001 Nombre del ordenante:
+SERVICIOS EJEMPL
+Datos del depósito
+Descripción del banco: BANCO DESTINO Clave banco: 00001
+PROVEEDOR OFICINAS CENTRO SA DE
+CV
+Asunto beneficiario: 000000000000000002 Nombre del beneficiario:
+Dato no verificado por esta
+institución
+CURP/RFC del beneficiario: XAXX010101000
+Detalle de la operación
+Hora de captura: 14:07:08 Hora de liquidación: 14.07.21
+Importe de la operación: 6,543.21 Importe IVA: 0
+Concepto de pago: FACT000001 FACT000002 Referencia numérica: 00000000000000000001
+SI DESEA OBTENER UN COMPROBANTE ELECTRÓNICO DE PAGO, VISITE: https://www.banco-central.example/cep-spid/go
+Este vínculo se activará a más tardar dentro de los cinco minutos siguientes a la aceptación de la operación.
+BANCO EJEMPLO, S.A., Institución de Banca Múltiple www.banco-ejemplo.mx
+https://www.banco-ejemplo.mx/servlet/OperacionServlet?proceso=consulta_spei&operacion=consulta… 1/1
