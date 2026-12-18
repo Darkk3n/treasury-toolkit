@@ -34,9 +34,9 @@ TreasuryToolkit is a high-performance Windows desktop utility suite built with *
 * **Failed Operations:** Ensure targeted files are closed in external applications (e.g., Excel or Acrobat) and that your user account has administrative read/write permissions for the target directory.
 
 ## License & Intellectual Property
-Copyright © 2026 Darkk3n. All Rights Reserved.
+Copyright © 2026 Gerardo Aguilar Robledo (Darkk3n). All rights reserved.
 
-This software and its source code are strictly proprietary and confidential. Unauthorized copying, modification, distribution, or commercial reuse of this repository's assets via any medium is strictly prohibited. The source code is maintained publicly solely for architectural exhibition and portfolio validation.
+This is proprietary software, publicly visible for portfolio purposes only. See [LICENSE.txt](LICENSE.txt).
 
 ## Author
 Maintained and engineered by **Darkk3n**.
