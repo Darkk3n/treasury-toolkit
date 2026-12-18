@@ -248,7 +248,8 @@ namespace TreasuryToolkit.Wpf.App.ViewModels
                 && receiptNames.Any(name => CompanyNameMatcher.Contains(clientName, name)));
 
         /// <summary>
-        /// Warns when a file's client name ("Nombre del Cliente" / "Nombre del Ordenante" / "Contrato", first page)
+        /// Warns when a file's client name ("Nombre del Cliente" / "Nombre del Ordenante" / "Contrato" /
+        /// "Nombre de cuenta", first page)
         /// doesn't contain the selected company's name (or one of its <see cref="ReceiptClientNamesByCompany"/>)
         /// and asks whether to go on anyway. Files without any of those labels, files whose client is in
         /// <see cref="ClientNamesExemptFromCheck"/>, and hand-added rows are not checked. Returns true to continue.

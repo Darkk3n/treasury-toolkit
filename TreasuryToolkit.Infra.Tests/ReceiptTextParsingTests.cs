@@ -45,6 +45,13 @@ namespace TreasuryToolkit.Infra.Tests
             { "FrequentTransfer_ThirdPartyName.txt",       "12,345.67", "JUAN PEREZ LOPEZ",         "12 PEREZ REEMB W03", "MXN", "20260115" },
             // SPID tracking detail: payee name wrapped above the "Nombre del beneficiario:" line, "Dato no verificado" below it
             { "SpidTracking_PayeeNameWrappedAboveLabel.txt", "6,543.21", "PROVEEDOR OFICINAS CENTRO", "FACT000001 FACT000002", "USD", "20260115" },
+            // Incoming-transfer detail, read column by column (left half, then right half); no concept.
+            // The issuer name fills its 35-character line and goes on at the start of the "Dirección" column; "Ñ" printed as an unknown character
+            { "IncomingTransfer_IssuerNameGoesOnInAddress.txt", "12,345.67", "PROVEEDOR Y DIS ENO TECNICO INDUSTRIAL", "", "MXN", "20260115" },
+            // ...what goes on in "Dirección" is the legal suffix, followed by the actual address
+            { "IncomingTransfer_IssuerSuffixInAddress.txt", "345.67",   "PROVEEDORA EJEMPLO INTERNACIONAL", "", "USD", "20260115" },
+            // ...a short name: "Dirección" is left alone; the suffix follows a comma
+            { "IncomingTransfer_ShortIssuerName.txt",      "2,345.00",  "PROVEEDOR MEX",            "",           "MXN",    "20260115" },
         };
 
         public static TheoryData<string, string> ClientNames => new()
@@ -58,6 +65,7 @@ namespace TreasuryToolkit.Infra.Tests
             { "ThirdPartyTransfer_Usd.txt",                 "EMPRESA DEMO MEXICO S DE RL DE" },
             { "InterbankTransfer_PrintedFromBrowser.txt",   null },                                       // "Nombre del Cliente" without a colon
             { "FrequentTransfer_ThirdPartyName.txt",        "EMPRESA DEMO DE MEXICO SA DE CV" },          // unlabeled, above date + "Resultado de transferencia"
+            { "IncomingTransfer_ShortIssuerName.txt",       "EMPRESA DEMO MEXICO S DE RL DE" },           // "Nombre de cuenta", value on the line below
         };
 
         [Theory]
