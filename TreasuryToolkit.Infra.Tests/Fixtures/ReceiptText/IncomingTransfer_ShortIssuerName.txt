@@ -1,0 +1,56 @@
+| Detalles de la transacción
+Nombre de cuenta
+EMPRESA DEMO MEXICO S DE RL DE
+Número de cuenta 0000000001
+Nombre del banco BANCO DEMO
+Moneda MXN
+Ubicación MÉXICO
+Detalles al 15 Jan 2026, 23:45 GMT 
+Principales detalles de la transacción
+Referencia de cliente
+0000000001
+Referencia bancaria
+0001
+Referencia relacionada 0000000000000001
+Narrativa adicional
+FACT000001 0000001
+SPEI
+Detalles del débito
+Monto bruto No disponible
+Monto neto No disponible
+Fecha de liquidación No disponible
+Detalles del crédito
+Monto bruto MXN 2,345.00
+Monto neto MXN 2,345.00
+Fecha de liquidación 15 Jan 2026
+Fecha y hora del pago
+Moneda del pago MXN
+Monto 2,345.00
+Emisor
+Nombre del emisor
+PROVEEDOR MEX,SA DE CV
+CLABE emisor 000000000000000001
+Banco emisor
+Nombre
+BANCO EJEMPLO
+Código del banco emisor 00001
+Banco emisor
+Nombre
+16 Jan 2026 | Número de cuenta 0000000001
+BIC DEMOMXMM
+IBAN No disponible
+Estatus de cuenta Activo
+Tipo de cuenta Cuenta de cheques
+Fecha instrucción del pago No disponible
+Moneda/ Monto MXN 2345,00
+Comisiones
+Tipo de cambio aplicado No disponible
+CLABE emisor 000000000000000001
+Detalles del estado de cuenta
+Cuenta beneficiaria 000000000000000002
+Detalles del estado de cuenta
+Fecha y hora de liquidación 15 Jan 2026 14:05:13
+Dirección
+Dirección
+Dirección
+Página 1 de 2

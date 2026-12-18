@@ -3,9 +3,12 @@ using System.Text.RegularExpressions;
 using iText.IO.Util;
 using iText.Kernel.Pdf;
 using iText.Kernel.Pdf.Canvas.Parser;
+using iText.Kernel.Pdf.Canvas.Parser.Filter;
+using iText.Kernel.Pdf.Canvas.Parser.Listener;
 using TreasuryToolkit.Core.Contracts;
 using TreasuryToolkit.Core.Models;
 using TreasuryToolkit.Core.Text;
+using Rectangle = iText.Kernel.Geom.Rectangle;
 
 namespace TreasuryToolkit.Infra.Services
 {
@@ -56,7 +59,15 @@ namespace TreasuryToolkit.Infra.Services
                             onProgress?.Invoke($"Procesando {fileNameOnly} (Página {pageNum}/{totalPages})...");
                         }
 
-                        string pageText = PdfTextExtractor.GetTextFromPage(pdfDoc.GetPage(pageNum));
+                        PdfPage page = pdfDoc.GetPage(pageNum);
+                        string pageText = PdfTextExtractor.GetTextFromPage(page);
+
+                        // Incoming-transfer details print the issuer's name across two columns, which the
+                        // plain extraction interleaves line by line: read each half of the page on its own
+                        if (IsIncomingTransferDetail(pageText))
+                        {
+                            pageText = ColumnOrderedText(page);
+                        }
 
                         if (pageNum == 1)
                         {
@@ -150,11 +161,20 @@ namespace TreasuryToolkit.Infra.Services
         /// <item>No label (frequent-operation transfers printed from the browser): the line above a date-only
         /// line that is followed by "Resultado de transferencia", e.g.
         /// <c>EMPRESA DEMO SA DE CV</c> / <c>15/01/2026</c> / <c>Resultado de transferencia</c>.</item>
+        /// <item>Incoming-transfer details (<see cref="IsIncomingTransferDetail"/>, column-ordered text): the
+        /// receiving account's "Nombre de cuenta", value on the label's line or the line below it.</item>
         /// </list>
         /// </summary>
         internal static string ExtractClientName(string pageText)
         {
             if (string.IsNullOrWhiteSpace(pageText)) return null;
+
+            if (IsIncomingTransferDetail(pageText))
+            {
+                Match accountNameMatch = Regex.Match(pageText, @"^[ \t]*Nombre\s+de\s+cuenta[ \t]*(?:\r?\n[ \t]*)?([^\r\n]+)",
+                    RegexOptions.IgnoreCase | RegexOptions.Multiline);
+                return accountNameMatch.Success ? CollapseWhitespace(accountNameMatch.Groups[1].Value) : null;
+            }
 
             Match clientMatch = Regex.Match(pageText, @"Nombre\s+del\s+Cliente:[ \t]*([^\r\n]+)", RegexOptions.IgnoreCase);
             if (clientMatch.Success)
@@ -245,6 +265,13 @@ namespace TreasuryToolkit.Infra.Services
             reason = string.Empty;
             currency = string.Empty;
             date = string.Empty;
+
+            // Its labels carry no colon and appear in no other layout, so it is read by its own rules alone
+            if (IsIncomingTransferDetail(rawPdfText))
+            {
+                ExtractIncomingTransferDataPoints(rawPdfText, out amount, out vendorName, out currency, out date);
+                return;
+            }
 
             // --- 1. REAL AMOUNT EXTRACTION (Importe) ---
             // This pattern captures "Importe:", any spaces, and numbers formatted like 12,345.00
@@ -473,6 +500,146 @@ namespace TreasuryToolkit.Infra.Services
             }
             #endregion
         }
+
+        #region Incoming transfer detail
+        /// <summary>
+        /// "Detalles de la transacción" of a transfer received into the client's account: labels carry no colon
+        /// ("Moneda del pago MXN") and the payer is the "Nombre del emisor". No other layout has these two labels.
+        /// </summary>
+        internal static bool IsIncomingTransferDetail(string pageText) =>
+            Regex.IsMatch(pageText, @"Nombre\s+del\s+emisor", RegexOptions.IgnoreCase)
+            && Regex.IsMatch(pageText, @"Moneda\s+del\s+pago", RegexOptions.IgnoreCase);
+
+        /// <summary>The text of the page's left half followed by its right half's, each column read on its own.</summary>
+        private static string ColumnOrderedText(PdfPage page)
+        {
+            Rectangle box = page.GetPageSize();
+            float halfWidth = box.GetWidth() / 2;
+
+            string ColumnText(float left) => PdfTextExtractor.GetTextFromPage(page,
+                new FilteredTextEventListener(new LocationTextExtractionStrategy(),
+                    new TextRegionEventFilter(new Rectangle(left, box.GetBottom(), halfWidth, box.GetHeight()))));
+
+            return ColumnText(box.GetLeft()) + "\n" + ColumnText(box.GetLeft() + halfWidth);
+        }
+
+        /// <summary>
+        /// The bank stores the issuer's name in 35-character lines: the first fills the "Nombre del emisor" cell
+        /// (wrapped on screen), the rest is printed at the start of the "Dirección" column next to it.
+        /// </summary>
+        private const int IssuerNameLineLength = 35;
+
+        /// <summary>
+        /// The fields of an incoming-transfer detail, from <see cref="ColumnOrderedText"/> (left column, then
+        /// right). There is no concept. E.g., left column:
+        /// <c>Detalles del crédito</c> / ... / <c>Fecha de liquidación 15 Jan 2026</c> / ... /
+        /// <c>Moneda del pago MXN</c> / <c>Monto 12,345.67</c> / ... / <c>Nombre del emisor</c> /
+        /// <c>PROVEEDOR EJEMPLO DE</c> / <c>SERVICIOS INDUSTRIALES S</c> / <c>CLABE emisor 000...</c>;
+        /// right column: ... / <c>Dirección</c> / <c>A DE CV AV EJEMPLO</c>.
+        /// </summary>
+        internal static void ExtractIncomingTransferDataPoints(string text, out string amount, out string vendorName, out string currency, out string date)
+        {
+            amount = string.Empty;
+            vendorName = string.Empty;
+            currency = string.Empty;
+            date = string.Empty;
+
+            // The settlement date of the credit, e.g. "15 Jan 2026"; the debit section's is "No disponible"
+            Match dateMatch = Regex.Match(text, @"Detalles\s+del\s+cr[eé]dito.*?Fecha\s+de\s+liquidaci[oó]n[ \t]+([^\r\n]*)",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            if (dateMatch.Success)
+            {
+                date = ParseDayMonthNameYear(dateMatch.Groups[1].Value);
+            }
+
+            Match currencyMatch = Regex.Match(text, @"Moneda\s+del\s+pago[ \t]+([A-Za-z]{3})\b", RegexOptions.IgnoreCase);
+            if (currencyMatch.Success)
+            {
+                currency = currencyMatch.Groups[1].Value.ToUpperInvariant();
+                if (currency == "MXP") { currency = "MXN"; }
+            }
+
+            // "Monto" right under "Moneda del pago" (the header's "Moneda/ Monto" uses a decimal comma)
+            Match amountMatch = Regex.Match(text,
+                @"Moneda\s+del\s+pago[^\r\n]*\r?\n[ \t]*Monto[ \t]+([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})\b",
+                RegexOptions.IgnoreCase);
+            if (amountMatch.Success)
+            {
+                amount = amountMatch.Groups[1].Value;
+            }
+
+            vendorName = ExtractIssuerName(text);
+        }
+
+        /// <summary>
+        /// The "Nombre del emisor" value (on the label's line and/or the lines below it, up to the next label),
+        /// plus, when it fills a whole <see cref="IssuerNameLineLength"/>-character line, the first word of the
+        /// "Dirección" column, which continues it: "... SERVICIOS IN" + "DUSTRIALES". Legal suffixes are cut off.
+        /// </summary>
+        private static string ExtractIssuerName(string text)
+        {
+            Match labelMatch = Regex.Match(text, @"Nombre\s+del\s+emisor[ \t]*([^\r\n]*)", RegexOptions.IgnoreCase);
+            if (!labelMatch.Success) return string.Empty;
+
+            var nameLines = new List<string> { labelMatch.Groups[1].Value.Trim() };
+            int nextLine = text.IndexOf('\n', labelMatch.Index);
+            if (nextLine >= 0)
+            {
+                nameLines.AddRange(text[(nextLine + 1)..].Split('\n')
+                    .Select(line => line.Trim())
+                    .TakeWhile(line => line.Length > 0
+                        && !Regex.IsMatch(line, @"^(?:CLABE|Banco|C[oó]digo|Direcci[oó]n|Nombre)\b", RegexOptions.IgnoreCase))
+                    .Take(3));
+            }
+
+            string name = string.Join(" ", nameLines.Where(line => line.Length > 0));
+            if (name.Length == 0) return string.Empty;
+
+            if (name.Length == IssuerNameLineLength)
+            {
+                // The first "Dirección" is the issuer's; its value sits on the label's line or the one below
+                Match addressMatch = Regex.Match(text, @"^[ \t]*Direcci[oó]n\b[ \t]*([^\r\n]*)(?:\r?\n[ \t]*([^\r\n]*))?",
+                    RegexOptions.IgnoreCase | RegexOptions.Multiline);
+                if (addressMatch.Success)
+                {
+                    string address = addressMatch.Groups[1].Value.Trim();
+                    if (address.Length == 0) address = addressMatch.Groups[2].Value.Trim();
+
+                    if (address.Length > 0 && !Regex.IsMatch(address, @"^(?:Direcci[oó]n|P[aá]gina)\b", RegexOptions.IgnoreCase))
+                    {
+                        // The line break is a fixed-width cut, so the word goes on without a space
+                        name += address.Split(' ')[0];
+                    }
+                }
+            }
+
+            // The bank prints "Ñ" as an unknown character ("DISE�O")
+            name = name.Replace('\uFFFD', 'N');
+
+            // A suffix cut right after a comma ("MEX,SA DE CV") leaves the comma behind
+            return CleanseAndHealText(StripCompanySuffix(name)).TrimEnd(',', ' ');
+        }
+
+        private static readonly Dictionary<string, int> MonthAbbreviations = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["JAN"] = 1, ["ENE"] = 1, ["FEB"] = 2, ["MAR"] = 3, ["APR"] = 4, ["ABR"] = 4, ["MAY"] = 5, ["JUN"] = 6,
+            ["JUL"] = 7, ["AUG"] = 8, ["AGO"] = 8, ["SEP"] = 9, ["SET"] = 9, ["OCT"] = 10, ["NOV"] = 11,
+            ["DEC"] = 12, ["DIC"] = 12
+        };
+
+        /// <summary>"15 Jan 2026" (English or Spanish month, abbreviated or not) → "20260115"; anything else → empty.</summary>
+        internal static string ParseDayMonthNameYear(string text)
+        {
+            Match match = Regex.Match(text, @"^\s*(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{4})\b");
+            if (!match.Success || !MonthAbbreviations.TryGetValue(match.Groups[2].Value, out int month)) return string.Empty;
+
+            int day = int.Parse(match.Groups[1].Value);
+            int year = int.Parse(match.Groups[3].Value);
+            if (day < 1 || day > DateTime.DaysInMonth(year, month)) return string.Empty;
+
+            return new DateTime(year, month, day).ToString("yyyyMMdd");
+        }
+        #endregion
 
         private static readonly HashSet<string> LegalSuffixWords = new(StringComparer.OrdinalIgnoreCase)
         {

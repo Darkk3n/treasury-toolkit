@@ -145,5 +145,31 @@ namespace TreasuryToolkit.Infra.Tests
 
             Assert.Equal("MXN", currency);
         }
+
+        [Theory]
+        [InlineData("04 Dec 2026", "20261204")]
+        [InlineData("4 Dic 2026", "20261204")]           // Spanish month, one-digit day
+        [InlineData("15 January 2026", "20260115")]      // month written out
+        [InlineData("15 Ago. 2026 17:45:01", "20260815")] // time after the date
+        [InlineData("No disponible", "")]
+        [InlineData("31 Feb 2026", "")]
+        public void ParseDayMonthNameYear_ReadsDayMonthNameYear(string text, string expected)
+        {
+            Assert.Equal(expected, LocalFileScanner.ParseDayMonthNameYear(text));
+        }
+
+        [Fact]
+        public void IncomingTransfer_CreditNotSettledYet_HasNoDate()
+        {
+            LocalFileScanner.ExtractPdfDataPoints(
+                "Detalles del crédito\nMonto bruto MXN 1,000.00\nFecha de liquidación No disponible\nMoneda del pago MXN\nMonto 1,000.00\nNombre del emisor\nPROVEEDOR EJEMPLO\nCLABE emisor 000000000000000001\n",
+                out string amount, out string vendor, out string concept, out string currency, out string date);
+
+            Assert.Equal("1,000.00", amount);
+            Assert.Equal("PROVEEDOR EJEMPLO", vendor);
+            Assert.Equal(string.Empty, concept);
+            Assert.Equal("MXN", currency);
+            Assert.Equal(string.Empty, date);
+        }
     }
 }
