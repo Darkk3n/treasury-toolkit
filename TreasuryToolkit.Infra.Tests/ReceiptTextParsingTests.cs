@@ -48,10 +48,10 @@ namespace TreasuryToolkit.Infra.Tests
             // Incoming-transfer detail, read column by column (left half, then right half); no concept.
             // The issuer name fills its 35-character line and goes on at the start of the "Dirección" column; "Ñ" printed as an unknown character
             { "IncomingTransfer_IssuerNameGoesOnInAddress.txt", "12,345.67", "PROVEEDOR Y DIS ENO TECNICO INDUSTRIAL", "", "MXN", "20260115" },
-            // ...what goes on in "Dirección" is the legal suffix, followed by the actual address
-            { "IncomingTransfer_IssuerSuffixInAddress.txt", "345.67",   "PROVEEDORA EJEMPLO INTERNACIONAL", "", "USD", "20260115" },
-            // ...a short name: "Dirección" is left alone; the suffix follows a comma
-            { "IncomingTransfer_ShortIssuerName.txt",      "2,345.00",  "PROVEEDOR MEX",            "",           "MXN",    "20260115" },
+            // ...what goes on in "Dirección" is the legal suffix (kept in this layout), followed by the actual address
+            { "IncomingTransfer_IssuerSuffixInAddress.txt", "345.67",   "PROVEEDORA EJEMPLO INTERNACIONAL SA DE CV", "", "USD", "20260115" },
+            // ...a short name: "Dirección" is left alone; the suffix follows a comma (dropped)
+            { "IncomingTransfer_ShortIssuerName.txt",      "2,345.00",  "PROVEEDOR MEX SA DE CV",   "",           "MXN",    "20260115" },
         };
 
         public static TheoryData<string, string> ClientNames => new()
