@@ -51,8 +51,6 @@ Four projects (`TreasuryToolkit.slnx`), referenced only in one direction (`Wpf.A
   - `MainWindow` + `MainViewModel` are the shell: a sidebar and a content area bound to `CurrentViewModel`
     (`FileRenamerViewModel`, `ExcelWorkflowViewModel`, `AboutViewModel`, mapped to views by DataTemplates).
     ViewModels are singletons so each section keeps its state when navigating away and back.
-  - `MainViewModel.IsExcelToolEnabled` is hard-coded to `false`: the Excel section's view, ViewModel and DI
-    registration stay in place, and flipping it to `true` brings the sidebar entry back.
   - Theming: `Themes/Light.xaml` / `Themes/Dark.xaml` brush dictionaries plus `Themes/Controls.xaml` styles.
     `ThemeService` swaps the brush dictionary at runtime; every control must reference brushes through
     `DynamicResource` for that to work. It also darkens the native title bar.
@@ -94,17 +92,4 @@ separate lint step beyond the compiler/analyzers.
 
 ## Release process
 
-`.github/workflows/release.yml` runs on `windows-latest` when a `v*` tag is pushed (or manually via
-`workflow_dispatch`):
-
-1. The version is derived from the tag (`v1.2.3` or `v1.2.3-suffix`); manual runs get `0.0.0-dev.<run>`.
-   The csproj defaults to `0.0.0-dev` for local builds.
-2. `dotnet test` runs the parser tests; a failure stops the release.
-3. `dotnet publish` a self-contained, non-single-file `win-x64` build into `./staging`, then publish again
-   with `PublishSingleFile=true`, `IncludeNativeLibrariesForSelfExtract=true` (required for WPF's native DLLs)
-   and `--no-build` into `./publish`. `PublishReadyToRun=true` is passed to both steps on purpose (NETSDK1094
-   otherwise). A check fails the run if anything besides `TreasuryToolkit.exe` is left in `./publish`.
-4. The exe is code-signed (`dlemstra/code-sign-action`, using `BASE64_CODE_SIGNING_CERT` /
-   `CODE_SIGNING_PASSWORD` secrets), zipped (avoids Edge's download warning for bare .exe files), and
-   attached to a GitHub Release. Tags with a suffix (`v2.0.0-beta.1`) become prereleases; manual runs upload
-   the zip as a build artifact instead.
+Pushing a `v*` tag releases; see the comments in `.github/workflows/release.yml`.
