@@ -574,7 +574,7 @@ namespace TreasuryToolkit.Infra.Services
         /// <summary>
         /// The "Nombre del emisor" value (on the label's line and/or the lines below it, up to the next label),
         /// plus, when it fills a whole <see cref="IssuerNameLineLength"/>-character line, the first word of the
-        /// "Dirección" column, which continues it: "... SERVICIOS IN" + "DUSTRIALES". Legal suffixes are cut off.
+        /// "Dirección" column, which continues it: "... SERVICIOS IN" + "DUSTRIALES". The legal suffix is kept.
         /// </summary>
         private static string ExtractIssuerName(string text)
         {
@@ -595,7 +595,13 @@ namespace TreasuryToolkit.Infra.Services
             string name = string.Join(" ", nameLines.Where(line => line.Length > 0));
             if (name.Length == 0) return string.Empty;
 
-            if (name.Length == IssuerNameLineLength)
+            int printedLength = name.Length;
+
+            // "MEX,SA DE CV": the suffix is a word of its own
+            name = Regex.Replace(name, @",\s*", ", ");
+
+            // The name filled its line: 35 characters, or 34 when the 35th was a space (trimmed away)
+            if (printedLength is IssuerNameLineLength or IssuerNameLineLength - 1)
             {
                 // The first "Dirección" is the issuer's; its value sits on the label's line or the one below
                 Match addressMatch = Regex.Match(text, @"^[ \t]*Direcci[oó]n\b[ \t]*([^\r\n]*)(?:\r?\n[ \t]*([^\r\n]*))?",
@@ -607,8 +613,8 @@ namespace TreasuryToolkit.Infra.Services
 
                     if (address.Length > 0 && !Regex.IsMatch(address, @"^(?:Direcci[oó]n|P[aá]gina)\b", RegexOptions.IgnoreCase))
                     {
-                        // The line break is a fixed-width cut, so the word goes on without a space
-                        name += address.Split(' ')[0];
+                        name = ContinueIssuerName(name, address.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                            mayCutWord: printedLength == IssuerNameLineLength);
                     }
                 }
             }
@@ -616,9 +622,96 @@ namespace TreasuryToolkit.Infra.Services
             // The bank prints "Ñ" as an unknown character ("DISE�O")
             name = name.Replace('\uFFFD', 'N');
 
-            // A suffix cut right after a comma ("MEX,SA DE CV") leaves the comma behind
-            return CleanseAndHealText(StripCompanySuffix(name)).TrimEnd(',', ' ');
+            // Unlike the other layouts the legal suffix is kept, as printed ("SA DE CV", "S. DE R.L. DE C.V.").
+            // Only the name before it is healed: the healing would weld a lone "S" or "SA" onto the word before it.
+            string[] words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            int suffixStart = LegalSuffixStart(words);
+            string core = CleanseAndHealText(string.Join(" ", words[..suffixStart])).TrimEnd(',', ' ');
+            string suffix = string.Join(" ", words[suffixStart..]);
+
+            return $"{core} {suffix}".Trim();
         }
+
+        /// <summary>
+        /// Adds what goes on in the "Dirección" column to an issuer name that filled its line: the rest of a word
+        /// cut by the line break ("... SERVICIOS IN" + "DUSTRIALES", no space), then the rest of the legal
+        /// suffix ("... INTERNACIONAL SA" + "DE CV", with spaces), stopping at the first word of the actual address.
+        /// </summary>
+        private static string ContinueIssuerName(string name, string[] addressWords, bool mayCutWord)
+        {
+            int next = 0;
+            string[] nameWords = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            bool endsInSuffix = LegalSuffixStart(nameWords) < nameWords.Length;
+
+            // The suffix is already complete: what follows is the actual address
+            if (endsInSuffix && IsLegalSuffixEnd(nameWords[^1])) return name;
+
+            // The line break is a fixed-width cut, so a cut word goes on without a space. After a suffix word that
+            // is only the case for a lone letter: "C" + "V", "S" + "ERVICIOS", but not "S" + "DE RL" or "SA" + "AV"
+            if (mayCutWord)
+            {
+                string lastWord = nameWords[^1];
+                bool cutsWord = !endsInSuffix
+                    || IsLegalSuffixWord(lastWord + addressWords[0])
+                    || (lastWord.Length == 1 && !IsLegalSuffixWord(addressWords[0]));
+                if (cutsWord)
+                {
+                    name += addressWords[next++];
+                    nameWords = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    endsInSuffix = LegalSuffixStart(nameWords) < nameWords.Length;
+                    if (endsInSuffix && IsLegalSuffixEnd(nameWords[^1])) return name;
+                }
+            }
+
+            var suffixWords = new List<string>();
+            while (next < addressWords.Length && IsLegalSuffixWord(addressWords[next])
+                && (endsInSuffix || suffixWords.Count > 0 || IsLegalSuffixFirstWord(addressWords[next])))
+            {
+                suffixWords.Add(addressWords[next++]);
+
+                // "CV" / "SC" end a suffix; the address may go on with another "DE" ("DE CV DE LA PAZ")
+                if (IsLegalSuffixEnd(suffixWords[^1])) break;
+            }
+
+            // A "DE" the address goes on with ("SA" + "DE LA PAZ 12") is not part of the suffix
+            if (next < addressWords.Length)
+            {
+                while (suffixWords.Count > 0 && Regex.IsMatch(suffixWords[^1], @"^DE?$", RegexOptions.IgnoreCase))
+                {
+                    suffixWords.RemoveAt(suffixWords.Count - 1);
+                }
+            }
+
+            return suffixWords.Count > 0 ? $"{name} {string.Join(" ", suffixWords)}" : name;
+        }
+
+        /// <summary>
+        /// Index of the first word of the legal suffix that ends the name (words.Length when there is none): the
+        /// trailing run of suffix words, from its first "S..." word on ("SA DE CV", "S DE RL", "S.A. DE C.",
+        /// "SA DE" cut short by the bank). A trailing "DE" or "A" on its own is part of the name.
+        /// </summary>
+        private static int LegalSuffixStart(string[] words)
+        {
+            int runStart = words.Length;
+            while (runStart > 0 && IsLegalSuffixWord(words[runStart - 1])) runStart--;
+
+            for (int i = runStart; i < words.Length; i++)
+            {
+                if (IsLegalSuffixFirstWord(words[i])) return i;
+            }
+
+            return words.Length;
+        }
+
+        // Words of a legal-entity suffix, with or without dots: S, SA, SAB, SAPI, SC, DE, RL, CV, their pieces, and "DE" run into the next word
+        private static bool IsLegalSuffixWord(string word) =>
+            Regex.IsMatch(word.Replace(".", ""), @"^(?:S|SA|SAB|SAPI|SC|SRL|DE|D|RL|R|L|CV|C|V|A|DERL|DECV|DEC)$", RegexOptions.IgnoreCase);
+
+        private static bool IsLegalSuffixFirstWord(string word) =>
+            Regex.IsMatch(word.Replace(".", ""), @"^(?:S|SA|SAB|SAPI|SC|SRL)$", RegexOptions.IgnoreCase);
+
+        private static bool IsLegalSuffixEnd(string word) =>
+            Regex.IsMatch(word.Replace(".", ""), @"^(?:CV|DECV|SC)$", RegexOptions.IgnoreCase);
 
         private static readonly Dictionary<string, int> MonthAbbreviations = new(StringComparer.OrdinalIgnoreCase)
         {

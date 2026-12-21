@@ -171,5 +171,35 @@ namespace TreasuryToolkit.Infra.Tests
             Assert.Equal("MXN", currency);
             Assert.Equal(string.Empty, date);
         }
+
+        // Incoming-transfer details keep the issuer's legal suffix, as printed; only the name before it is healed
+        [Theory]
+        [InlineData("PROVEEDOR EJEMPLO SA DE CV", "", "PROVEEDOR EJEMPLO SA DE CV")]
+        [InlineData("PROVEEDOR EJEMPLO S DE RL", "", "PROVEEDOR EJEMPLO S DE RL")]
+        [InlineData("PROVEEDOR DE MEXICO SA DE", "", "PROVEEDOR DE MEXICO SA DE")]           // cut short by the bank
+        [InlineData("EJEMPLOMAX S. DE R.L. DE C.V.", "", "EJEMPLOMAX S. DE R.L. DE C.V.")] // "MAX S." not welded
+        [InlineData("JUAN PEREZ LOPEZ", "", "JUAN PEREZ LOPEZ")]
+        // 34 characters: the 35th was a space, and the suffix goes on in "Dirección"
+        [InlineData("COMERCIALES EJEMPLO DEL NORTE\nS.A.", "DE C.", "COMERCIALES EJEMPLO DEL NORTE S.A. DE C.")]
+        // 35 characters ending in a suffix: the address after it is left out
+        [InlineData("PROVEEDORA EJEMPLO\nINTERNACIONAL SA", "DE LA PAZ 12", "PROVEEDORA EJEMPLO INTERNACIONAL SA")]
+        // 35 characters cut inside a word, then the suffix
+        [InlineData("PROVEEDORA Y DISENO TECNICO\nINDUSTR", "IAL SA DE CV AV EJEMPLO 1", "PROVEEDORA Y DISENO TECNICO INDUSTRIAL SA DE CV")]
+        // 35 characters with the suffix complete, cut between "C" and "V", and cut in a word starting with "S"
+        [InlineData("PROVEEDORA EJEMPLO DEL SUR SA DE CV", "AV EJEMPLO 1", "PROVEEDORA EJEMPLO DEL SUR SA DE CV")]
+        [InlineData("PROVEEDORA EJEMPLO DEL SURS SA DE C", "V AV EJEMPLO 1", "PROVEEDORA EJEMPLO DEL SURS SA DE CV")]
+        [InlineData("PROVEEDORA EJEMPLO DEL CENTRO Y A S", "ERVICIOS", "PROVEEDORA EJEMPLO DEL CENTRO Y A SERVICIOS")]
+        // "DE C" printed as one word
+        [InlineData("PROVEEDORA EJEMPLOS DE\nINDUSTRIAS S", "A DEC", "PROVEEDORA EJEMPLOS DE INDUSTRIAS SA DEC")]
+        // 35 characters with a comma before the suffix
+        [InlineData("PROVEEDORA EJEMPLO DEL NORT,SA DE C", "V", "PROVEEDORA EJEMPLO DEL NORT SA DE CV")]
+        public void IncomingTransfer_IssuerName_KeepsLegalSuffix(string issuerLines, string address, string expected)
+        {
+            LocalFileScanner.ExtractPdfDataPoints(
+                $"Moneda del pago MXN\nMonto 1,000.00\nNombre del emisor\n{issuerLines}\nCLABE emisor 000000000000000001\nDirección\n{address}\nDirección\n",
+                out _, out string vendor, out _, out _, out _);
+
+            Assert.Equal(expected, vendor);
+        }
     }
 }
